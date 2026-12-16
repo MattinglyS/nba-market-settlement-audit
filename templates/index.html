@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NBA Settlement System | Live Audit</title>
+<style>
+:root{color-scheme:dark;--bg:#10151d;--panel:#18212c;--line:#2b3948;--text:#e3edf5;--muted:#a3b1c1;--accent:#6fd5c1}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,sans-serif}header{border-bottom:1px solid var(--line);padding:24px 5%;display:flex;align-items:center;justify-content:space-between;gap:16px}h1{font-size:24px;margin:0 0 5px}h2{font-size:17px;margin:0 0 14px}p{margin:5px 0;color:var(--muted)}main{max-width:1400px;margin:auto;padding:26px 5%}button,select,input{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:10px 13px}button{background:#24695f;cursor:pointer}button:disabled{opacity:.6}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}.metric,.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}.metric b{font-size:29px;display:block;margin-top:6px}.metric span{color:var(--muted)}.panel{margin:15px 0}.source-list{display:flex;flex-wrap:wrap;gap:9px}.pill{border:1px solid var(--line);background:#111b25;padding:6px 9px;border-radius:6px}.good{color:#74d9ad}.bad{color:#ff8e8e}.muted{color:var(--muted)}.warn{color:#ffd28c}.table-wrap{overflow:auto;max-height:650px}table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap}th{color:var(--muted);font-size:12px;position:sticky;top:0;background:var(--panel);z-index:1}th,td{padding:12px 10px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}.filters{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}small{color:var(--muted)}footer{padding:20px 5%;color:var(--muted)}@media(max-width:650px){header{align-items:flex-start}.metrics{grid-template-columns:repeat(2,1fr)}h1{font-size:19px}main{padding:12px}.panel{padding:13px}}
+</style></head><body>
+<header><div><h1>NBA Settlement System</h1><p>Independent market settlement audit · Mattingly Siegel</p></div><button id="refresh">Refresh data</button></header>
+<main>
+<p id="last">Connecting to data sources. First sync may take a minute.</p>
+<div class="metrics"><div class="metric"><span>Games</span><b id="games">—</b></div><div class="metric"><span>Matched contracts</span><b id="markets">—</b></div><div class="metric"><span>Verified matches</span><b class="good" id="verified">—</b></div><div class="metric"><span>Mismatches</span><b class="bad" id="mismatches">—</b></div></div>
+<section class="panel"><h2>Data sources</h2><div id="sources" class="source-list"></div><p id="errors"></p></section>
+<section class="panel"><h2>Game schedule &amp; results</h2><div class="table-wrap"><table><thead><tr><th>Date / ET</th><th>Matchup</th><th>Score (away–home)</th><th>Status</th><th>Contracts</th><th>Audit</th></tr></thead><tbody id="gameRows"></tbody></table></div></section>
+<section class="panel"><h2>Contract-level audit</h2><p>Independent score-based grade versus the exchange-reported result. Select a game or filter by status.</p><div class="filters"><select id="gameFilter"><option value="">All games</option></select><select id="kind"><option value="">All contract types</option><option>Spread</option><option>Total</option></select><select id="audit"><option value="">All statuses</option><option>Match</option><option>Mismatch</option><option>Awaiting final score</option><option>Awaiting Kalshi result</option><option>Unsupported / review</option><option>Non-binary / review</option></select><input id="query" placeholder="Search ticker or contract"></div><small id="count"></small><div class="table-wrap"><table><thead><tr><th>Market / ticker</th><th>Type</th><th>Calculated</th><th>Kalshi result</th><th>Audit</th><th>Fetched</th></tr></thead><tbody id="marketRows"></tbody></table></div></section>
+</main><footer>Read-only public data. Prices and results may be delayed. Cached records display their fetch time. Not an official settlement system.</footer>
+<script>
+const $=id=>document.getElementById(id);let state={games:[],markets:[],report:null};
+const esc=s=>String(s??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cls=s=>s==='Match'?'good':s==='Mismatch'?'bad':s.includes('review')?'warn':'muted';
+const displayTime=s=>s?new Date(s).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'—';
+function renderMarkets(){
+ let a=$('audit').value,k=$('kind').value,g=$('gameFilter').value,q=$('query').value.toLowerCase();
+ let rows=state.markets.filter(m=>(!g||m.game_id===g)&&(!k||m.kind===k)&&(!a||m.audit===a)&&(!q||(m.title+' '+m.ticker).toLowerCase().includes(q)));
+ $('count').textContent=rows.length+' contracts';
+ $('marketRows').innerHTML=rows.map(m=>'<tr><td>'+esc(m.title)+'<br><small>'+esc(m.ticker)+'</small></td><td>'+esc(m.kind)+'</td><td>'+esc(m.independent)+'</td><td>'+esc(m.official)+'</td><td class="'+cls(m.audit)+'">'+esc(m.audit)+'</td><td>'+esc(displayTime(m.retrieved_at))+'</td></tr>').join('');
+}
+function render(){
+ let {games,markets,report}=state;
+ $('games').textContent=games.length;$('markets').textContent=markets.length;
+ $('verified').textContent=markets.filter(m=>m.audit==='Match').length;$('mismatches').textContent=markets.filter(m=>m.audit==='Mismatch').length;
+ $('last').textContent=report?'Last sync: '+displayTime(report.time)+' ET · '+(report.errors.length?'Partial data — check sources':'Public data • no simulated results'):'Waiting for first live sync…';
+ $('sources').innerHTML=report?Object.entries(report.sources).map(([k,v])=>'<span class="pill '+(v==='OK'?'good':v==='Error'?'bad':'muted')+'">'+esc(k)+': '+esc(v)+'</span>').join(''):'';
+ $('errors').textContent=report?report.errors.join(' · '):'';
+ let counts={};markets.forEach(m=>(counts[m.game_id]??=[]).push(m));
+ $('gameRows').innerHTML=games.map(g=>{let m=counts[g.id]||[];return '<tr><td>'+esc(displayTime(g.start))+'</td><td>'+esc(g.away)+' @ '+esc(g.home)+'</td><td>'+ (g.final?esc(g.away_score)+' – '+esc(g.home_score):'—')+'</td><td>'+esc(g.status)+'</td><td>'+m.length+'</td><td>'+m.filter(x=>x.audit==='Match').length+' match / '+m.filter(x=>x.audit==='Mismatch').length+' mismatch</td></tr>'}).join('');
+ let current=$('gameFilter').value;
+ $('gameFilter').innerHTML='<option value="">All games</option>'+games.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.date+' '+g.away_code+' @ '+g.home_code)+'</option>').join('');
+ $('gameFilter').value=current;renderMarkets();
+}
+async function load(){try{let r=await fetch('/api/data');if(!r.ok)throw Error();state=await r.json();render()}catch(e){$('last').textContent='Dashboard data request failed. Retry in 15 seconds.'}}
+$('refresh').onclick=async()=>{let b=$('refresh');b.disabled=true;try{await fetch('/api/refresh',{method:'POST'});$('last').textContent='Refresh requested. Syncing public data…'}finally{setTimeout(()=>b.disabled=false,5000)}};
+for(let id of ['gameFilter','kind','audit','query'])$(id).addEventListener('input',renderMarkets);
+load();setInterval(load,15000);
+</script></body></html>
