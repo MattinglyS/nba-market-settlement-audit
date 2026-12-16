@@ -1,45 +1,82 @@
-# NBA Settlement System — live API rebuild
-Mattingly Siegel | portfolio demonstration
+# NBA Market Settlement Audit
 
-A read-only reconciliation system for NBA full-game spread and total contracts. Unlike the original portfolio project, the data is actually retrieved from public APIs; no random or simulated markets are inserted.
+Developed by Mattingly Siegel
 
-## Run on Windows
-Extract the archive, open the project folder, type `cmd` in File Explorer's address bar and press Enter.
+An automated reconciliation system that independently verifies NBA prediction market settlements using real-world sports data and exchange-reported results.
 
-```bat
+## Dashboard
+
+![NBA Settlement Dashboard](dashboard.png)
+
+## Business Objective
+
+Manually reviewing hundreds of market settlements is time-consuming and introduces the potential for human error.
+
+This system automates that process by retrieving data from independent sources, calculating contract outcomes, and identifying settlement discrepancies.
+
+## Initial Live Verification
+
+December 16, 2026:
+
+| Metric | Result |
+|---|---:|
+| NBA games retrieved | 26 |
+| Matched market contracts | 1,636 |
+| Verified settlement outcomes | 830 |
+| Settlement discrepancies | 0 |
+| Unmatched games | 0 |
+
+Results reflect the initial live verification run.
+
+## Key Features
+
+- Real NBA scores retrieved from ESPN
+- Real market contracts retrieved from Kalshi
+- Automated data synchronization every five minutes
+- Independent spread and total contract calculations
+- Settlement discrepancy detection
+- Searchable contract-level audit dashboard
+- Persistent SQLite database
+- Automated unit testing
+
+## How It Works
+
+1. Retrieve NBA schedules and final scores.
+2. Retrieve prediction market contracts from Kalshi.
+3. Match contracts to corresponding NBA games.
+4. Independently calculate contract outcomes.
+5. Compare calculated results against exchange-reported settlements.
+6. Flag discrepancies and display results.
+
+## Technical Skills Demonstrated
+
+- Python
+- API integration and JSON processing
+- SQL and database management
+- Data reconciliation
+- Workflow automation
+- Flask web development
+- Exception handling
+- Automated testing
+- Git version control
+
+## Running Locally
+
+```bash
 py -m pip install -r requirements.txt
-py sync.py
 py app.py
 ```
 
-Open http://localhost:8080. The first sync can take up to a minute. Refresh data manually or wait five minutes for automated updates. Stop with Ctrl+C. The SQLite DB is generated locally, and the app listens on localhost only. Running sync.py is optional; app.py refreshes automatically.
+Open http://localhost:8080 in your browser.
 
-## Data pipeline
-1. ESPN's public-facing scoreboard JSON endpoint retrieves the current Eastern calendar day plus two prior days. Only explicitly final scores are graded. ESPN's endpoint is not a supported official developer API, so availability and format may change.
-2. Kalshi's documented, unauthenticated public market endpoint retrieves real NBA spread and total contract records, with retry and cursor pagination. No credentials or trading permissions are needed.
-3. Normalize team abbreviations and use exact series, game date and away/home team ordering to associate market event tickers with scoreboard games.
-4. Read market threshold and contract title/rule; calculate a separate YES/NO result using the final score (strictly greater than threshold). The pipeline flags unknown rules, non-binary outcomes and unmatched data instead of fabricating a result. Kalshi's reported result is authoritative; this is an independent audit, not official settlement or betting execution.
-5. Store current game and market rows, timestamped contract retrievals and sync report in SQLite. /api/data exposes the records to the dashboard.
-6. Flask serves the dashboard; APScheduler refreshes every five minutes while the process is running.
+No API credentials are required for the current implementation.
 
-The earlier version's simulated closing line has been replaced by a contract-level audit: multiple distinct thresholds are real contracts, not a single sportsbook-style closing spread. Quotes are not used to recommend any wager. No wallet, trading or placement functionality is included.
+## Testing
 
-## Tests
-```bat
+```bash
 py -m unittest -v test_settlement
 ```
-Initial live verification: December 16, 2026. Actual live data changes over time. Use this as a local portfolio demo, not a production exchange system. Cancellations/postponements and fair-price settlements require rule-aware manual review. Game dates are based on ESPN start time in Eastern time; rescheduled markets with a different original event date may not match. The recent date window is intentionally limited to three days. No long-term history reconstruction or historical cutoff endpoints are included. Some rules or titles will require review. Existing records can still be shown after a provider outage, with contract fetch timestamps and sync error indicators. No separate offline demo data is inserted here; the previous demo archive is separate.
 
-## Files
-- providers.py: HTTP clients, game normalization
-- settlement.py: contract matching and independent outcome calculation
-- sync.py: orchestrates ingestion and records provider errors
-- db.py: SQLite persistence
-- app.py: local server, scheduler and JSON routes
-- templates/index.html: dashboard
-- test_settlement.py: tests for matching, grades and pagination
+## Limitations
 
-## API references
-- https://docs.kalshi.com/getting_started/quick_start_market_data
-- https://docs.kalshi.com/api-reference/market/get-markets
-
+This is an independent, read-only portfolio project, not a production settlement system. ESPN's public scoreboard endpoint is unofficial and may change. Unsupported contract rules, cancellations and unusual settlements require further review. The system currently retrieves a rolling three-day window of games.
