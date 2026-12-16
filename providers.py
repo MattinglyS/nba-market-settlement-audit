@@ -1,5 +1,4 @@
 """Read-only HTTP clients; no order or account endpoints."""
-import os
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from concurrent.futures import ThreadPoolExecutor
@@ -11,7 +10,6 @@ from urllib3.util.retry import Retry
 ET = pytz.timezone("America/New_York")
 ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard"
 KALSHI = "https://external-api.kalshi.com/trade-api/v2"
-BDL = "https://api.balldontlie.io/nba/v1/games"
 SERIES = ("KXNBASPREAD", "KXNBATOTAL")
 ALIASES = {"GS":"GSW","NY":"NYK","NO":"NOP","SA":"SAS","UTAH":"UTA","WSH":"WAS","PHO":"PHX","BKN":"BKN"}
 
@@ -74,22 +72,6 @@ def kalshi_series(series,start_day,end_day):
         seen.add(cursor)
         p["cursor"]=cursor
     raise RuntimeError("Kalshi pagination safety limit reached")
-
-def bdl_games(day):
-    key=os.environ.get("BALLDONTLIE_API_KEY")
-    if not key:
-        return None
-    p={"dates[]":day.isoformat(),"per_page":100}
-    rows=[]
-    seen=set()
-    for _ in range(10):
-        d=get_json(BDL,p,{"Authorization":key})
-        rows.extend(d["data"])
-        c=d.get("meta",{}).get("next_cursor")
-        if c is None:return rows
-        if c in seen:raise RuntimeError("BALLDONTLIE repeated cursor")
-        seen.add(c);p["cursor"]=c
-    raise RuntimeError("BALLDONTLIE pagination limit")
 
 def event_tickers(game):
     d=datetime.strptime(game["date"],"%Y-%m-%d").strftime("%y%b%d").upper()

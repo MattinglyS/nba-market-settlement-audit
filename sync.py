@@ -1,9 +1,8 @@
 from datetime import timedelta
 from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
-import os
 import db
-from providers import now_et, espn_games, kalshi_series, bdl_games, event_tickers, team_code, SERIES
+from providers import now_et, espn_games, kalshi_series, event_tickers, SERIES
 from settlement import grade_market
 LOCK=Lock()
 
@@ -27,18 +26,6 @@ def refresh(days=3):
         lookup={g["id"]:g for g in existing}
         lookup.update({g["id"]:g for g in games})
         games=list(lookup.values())
-        if os.getenv("BALLDONTLIE_API_KEY"):
-            for day in dates:
-                try:
-                    rows=bdl_games(day); report["sources"]["BALLDONTLIE "+str(day)]="OK"
-                    keyed={(team_code(x["visitor_team"]["abbreviation"]),team_code(x["home_team"]["abbreviation"])):x for x in rows}
-                    for g in games:
-                        if g["date"]!=str(day):continue
-                        b=keyed.get((g["away_code"],g["home_code"]))
-                        if b and g["final"] and b.get("status")=="Final":
-                            g["crosscheck"]="Match" if (g["away_score"],g["home_score"])==(b["visitor_team_score"],b["home_team_score"]) else "Mismatch"
-                except Exception as e:report["sources"]["BALLDONTLIE "+str(day)]="Error";report["errors"].append(f"BALLDONTLIE {day}: {type(e).__name__}")
-        else:report["sources"]["BALLDONTLIE"]="Not configured (optional)"
         events={event:g for g in games for event in event_tickers(g).values()}
         matched=[]
         with ThreadPoolExecutor(max_workers=2) as pool:
